@@ -322,7 +322,7 @@ export function createApp({config=configFromEnv(),repository=null,sharedState=nu
      throw new HttpError(405,'Method not allowed');
    }
    if(pathname==='/api/public-info'&&method==='GET'){
-     json(res,200,{name:'QuotePilot AI',mode:config.mode==='demo'?'local demo':'connected private pilot',publicIntake:config.publicIntake,signupEnabled:config.signupEnabled,planPriceMonthly:config.planPriceMonthly,sendsEnabled:config.sendsEnabled,billingEnabled:config.billingEnabled,bookingsEnabled:config.bookingsEnabled});return;
+     json(res,200,{name:'QuotePilot',mode:config.mode==='demo'?'local demo':'connected private pilot',publicIntake:config.publicIntake,signupEnabled:config.signupEnabled,planPriceMonthly:config.planPriceMonthly,sendsEnabled:config.sendsEnabled,billingEnabled:config.billingEnabled,bookingsEnabled:config.bookingsEnabled});return;
    }
    if(pathname==='/api/billing/webhook'&&method==='POST'){
      // Gumroad checkout-completion hook. Authenticated by a shared secret

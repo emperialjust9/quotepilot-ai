@@ -1,4 +1,4 @@
-// QuotePilot AI — protected Vercel private-pilot adapter.
+// QuotePilot — protected Vercel private-pilot adapter.
 // Uses the original, unmodified authenticated app handler. Never falls back to demo.
 import {createApp, configFromEnv} from '../src/server.mjs';
 import {createNeonSharedState} from '../src/shared/neon.mjs';
