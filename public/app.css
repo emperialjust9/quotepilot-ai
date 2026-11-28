@@ -26,7 +26,7 @@ a{color:var(--mint)}
 .shell{display:grid;grid-template-columns:280px minmax(0,1fr);min-height:100vh;background:radial-gradient(ellipse 65% 45% at 83% 0%,rgba(41,64,72,.15),transparent 75%),var(--ink)}
 .sidebar{height:100vh;position:sticky;top:0;align-self:start;display:flex;flex-direction:column;padding:28px 17px 20px;background:linear-gradient(168deg,#121d2b 0%,#0b1420 70%,#0a121d 100%);border-right:1px solid rgba(194,217,228,.11);box-shadow:13px 0 70px rgba(0,0,0,.09);overflow-y:auto}
 .sidebar-top{display:flex;align-items:center;gap:12px;padding:4px 8px 25px}
-.brand-mark,.login-mark{display:grid;place-items:center;position:relative;width:44px;height:44px;border-radius:13px;border:1px solid rgba(140,229,201,.46);background:linear-gradient(145deg,#1a3940,#101f2f);color:#f1fbf7;font-family:Georgia,serif;font-size:27px;font-weight:600;box-shadow:0 0 22px rgba(96,218,182,.07);flex:none}
+.brand-mark,.login-mark{display:grid;place-items:center;position:relative;overflow:hidden;padding:0;width:44px;height:44px;border-radius:13px;border:1px solid rgba(140,229,201,.46);background:linear-gradient(145deg,#1a3940,#101f2f);color:#f1fbf7;font-family:Georgia,serif;font-size:27px;font-weight:600;box-shadow:0 0 22px rgba(96,218,182,.07);flex:none}
 .brand-mark span,.login-mark span{position:absolute;font-family:inherit;font-size:10px;color:var(--mint);top:4px;right:4px}
 .brand-stack{min-width:0}
 .brand{font-size:21px;font-weight:800;letter-spacing:-1.05px;line-height:1.1;white-space:nowrap}
@@ -169,7 +169,7 @@ footer{max-width:1480px;margin:0 auto;padding:34px 0 28px;border-top:1px solid v
 .orbit-ring{position:absolute;border:1px solid rgba(141,227,195,.19);border-radius:50%;box-shadow:inset 0 0 28px rgba(21,91,79,.06)}
 .ring-outer{inset:0;border-color:rgba(211,186,135,.2)}
 .ring-inner{inset:27px;border-color:rgba(140,229,201,.21)}
-.orbit-core{height:115px;width:115px;border-radius:50%;display:grid;place-items:center;position:relative;background:radial-gradient(circle at 30% 20%,#305850,#12292e 78%);border:1px solid rgba(140,229,201,.38);box-shadow:0 0 50px rgba(82,199,156,.11),inset 0 0 28px rgba(80,153,138,.08);font-family:Georgia,serif;font-size:37px;letter-spacing:-4px;color:#edfff7}
+.orbit-core{height:115px;width:115px;border-radius:50%;overflow:hidden;display:grid;place-items:center;position:relative;background:radial-gradient(circle at 30% 20%,#305850,#12292e 78%);border:1px solid rgba(140,229,201,.38);box-shadow:0 0 50px rgba(82,199,156,.11),inset 0 0 28px rgba(80,153,138,.08);font-family:Georgia,serif;font-size:37px;letter-spacing:-4px;color:#edfff7}
 .orbit-core span{position:absolute;top:24px;right:23px;font-size:17px;color:var(--mint);letter-spacing:0}
 .orbit-point{position:absolute;width:7px;height:7px;border-radius:50%;background:var(--gold);box-shadow:0 0 0 5px rgba(211,186,135,.08)}
 .orbit-point-one{top:33px;right:44px}.orbit-point-two{bottom:23px;left:80px;background:var(--mint)}
@@ -406,3 +406,6 @@ footer{font-size:12px;letter-spacing:.2px;line-height:1.7;color:#abbfc9;font-wei
   html{scroll-behavior:auto}
   *,*::before,*::after{transition:none!important;animation:none!important}
 }
+
+.brand-mark img,.login-mark img{width:100%;height:100%;object-fit:cover;display:block}
+.orbit-core img{width:100%;height:100%;object-fit:cover;display:block}
