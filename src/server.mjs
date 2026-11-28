@@ -253,10 +253,10 @@ export function createApp({config=configFromEnv(),repository=null,sharedState=nu
      res.setHeader('Content-Type','text/html; charset=utf-8');
      res.end(pathname==='/privacy'?PRIVACY_HTML:TERMS_HTML);return;
    }
-   const staticFiles={'/':'index.html','/index.html':'index.html','/app.js':'app.js','/app.css':'app.css','/intake.js':'intake.js','/signup':'signup.html','/signup.html':'signup.html','/verify-email':'verify.html','/reset-password':'reset.html','/account.js':'account.js'};
+   const staticFiles={'/':'index.html','/index.html':'index.html','/app.js':'app.js','/app.css':'app.css','/intake.js':'intake.js','/signup':'signup.html','/signup.html':'signup.html','/verify-email':'verify.html','/reset-password':'reset.html','/account.js':'account.js','/brand/quotepilot-logo.png':'brand/quotepilot-logo.png','/brand/quotepilot-icon.png':'brand/quotepilot-icon.png','/brand/quotepilot-favicon.png':'brand/quotepilot-favicon.png','/brand/quotepilot-og.png':'brand/quotepilot-og.png','/favicon.ico':'brand/quotepilot-favicon.png','/favicon.png':'brand/quotepilot-favicon.png','/apple-touch-icon.png':'brand/quotepilot-icon.png'};
    if(method==='GET'&&staticFiles[pathname]){
      const file=staticFiles[pathname];
-     res.setHeader('Content-Type',file.endsWith('.js')?'text/javascript; charset=utf-8':file.endsWith('.css')?'text/css; charset=utf-8':'text/html; charset=utf-8');
+     res.setHeader('Content-Type',file.endsWith('.js')?'text/javascript; charset=utf-8':file.endsWith('.css')?'text/css; charset=utf-8':file.endsWith('.png')?'image/png':'text/html; charset=utf-8');
      res.end(await readFile(path.join(root,file)));return;
    }
    let session=parseSession(req,config.secret);
@@ -322,7 +322,7 @@ export function createApp({config=configFromEnv(),repository=null,sharedState=nu
      throw new HttpError(405,'Method not allowed');
    }
    if(pathname==='/api/public-info'&&method==='GET'){
-     json(res,200,{name:'QuotePilot AI',mode:config.mode==='demo'?'local demo':'connected private pilot',publicIntake:config.publicIntake,signupEnabled:config.signupEnabled,planPriceMonthly:config.planPriceMonthly,sendsEnabled:config.sendsEnabled,billingEnabled:config.billingEnabled,bookingsEnabled:config.bookingsEnabled});return;
+     json(res,200,{name:'QuotePilot',mode:config.mode==='demo'?'local demo':'connected private pilot',publicIntake:config.publicIntake,signupEnabled:config.signupEnabled,planPriceMonthly:config.planPriceMonthly,sendsEnabled:config.sendsEnabled,billingEnabled:config.billingEnabled,bookingsEnabled:config.bookingsEnabled});return;
    }
    if(pathname==='/api/billing/webhook'&&method==='POST'){
      // Gumroad checkout-completion hook. Authenticated by a shared secret

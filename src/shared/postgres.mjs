@@ -1,4 +1,4 @@
-// QuotePilot AI PostgreSQL shared-state adapter — PREPARED, NOT CONNECTED.
+// QuotePilot PostgreSQL shared-state adapter — PREPARED, NOT CONNECTED.
 // Intended for src/shared/postgres.mjs in the existing tested QuotePilot source.
 // `query` must be a server-side parametrized SQL function (text, values) -> row[].
 // Do not expose this module to browser code. No database connection is opened here.
