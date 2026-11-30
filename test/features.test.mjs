@@ -87,7 +87,7 @@ test('feature 10: privacy and terms pages render with their draft gates visible'
   const terms = await call(base, '/terms');
   assert.equal(terms.status, 200);
   assert.match(terms.text, /FOUNDER\/COUNSEL REVIEW REQUIRED/);
-  assert.match(terms.text, /\$19 per month, billed through Gumroad/);
+  assert.match(terms.text, /\$49 per month, billed through Gumroad/);
   assert.equal((await call(base, '/signup')).status, 200);
 });
 
@@ -181,7 +181,7 @@ test('feature 5: booking confirmation confirms and notifies; the record stays ho
   assert.equal(again.data.duplicate, true);
 });
 
-test('feature 4: the Gumroad webhook drives subscription state at the ruled $19 price', async (t) => {
+test('feature 4: the Gumroad webhook drives subscription state at the ruled $49 price', async (t) => {
   const { base } = await serve(t, FULL_ENV);
   const payload = { businessKey: 'DEMO-001', externalSubscriptionId: 'sub_123', state: 'Active', email: 'owner@quotepilot.invalid', event: 'checkout-completed' };
   const wrong = await call(base, '/api/billing/webhook', { method: 'POST', body: payload, headers: { 'x-qp-webhook-secret': 'nope-nope-nope-nope' } });
@@ -192,9 +192,9 @@ test('feature 4: the Gumroad webhook drives subscription state at the ruled $19 
   const billing = await call(base, '/api/billing', auth);
   assert.equal(billing.data.billingEnabled, true);
   assert.equal(billing.data.checkoutUrl, 'https://gumroad.com/l/quotepilot-test');
-  assert.equal(billing.data.priceMonthly, 19);
+  assert.equal(billing.data.priceMonthly, 49);
   assert.equal(billing.data.subscription.fields.State, 'Active');
-  assert.equal(billing.data.subscription.fields['Amount Monthly'], 19);
+  assert.equal(billing.data.subscription.fields['Amount Monthly'], 49);
   const updated = await call(base, '/api/billing/webhook', { method: 'POST', body: { ...payload, state: 'Past Due', event: 'payment-failed' }, headers: { 'x-qp-webhook-secret': 'whsec-test-123456' } });
   assert.equal(updated.data.recordId, good.data.recordId); // same record, new state
   const after = await call(base, '/api/billing', auth);
