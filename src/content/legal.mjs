@@ -9,7 +9,7 @@
 //
 // TERMS_HTML is a DRAFT authored 2026-11-27 only from facts verified in the
 // deployment-readiness audit and the capability inventory (deterministic
-// pricing, $19/mo via Gumroad, gated external actions, no AI). It is marked
+// pricing, $49/mo via Gumroad, gated external actions, no AI). It is marked
 // DRAFT on the page and requires founder/counsel review before reliance.
 
 const page=(title,body)=>`<!doctype html><html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>${title} — QuotePilot</title><link rel="stylesheet" href="/app.css"/></head>
@@ -17,7 +17,7 @@ const page=(title,body)=>`<!doctype html><html lang="en"><head><meta charset="ut
 
 export const PRIVACY_HTML=page('Privacy Policy (Draft)',`
 <h1>QuotePilot — Privacy Policy <span>(DRAFT)</span></h1>
-<p class="notice"><b>DRAFT — FOR COUNSEL REVIEW — NOT PUBLISHED — 2026-11-25.</b> Revised 2026-11-26 per in-house legal review memo. Verified-facts pass 2026-11-27: infrastructure providers named (hosting: Vercel; database/storage: Airtable; security-state database: Neon); AI processing and sharing statements removed — the audited codebase contains no AI integration and pricing is deterministic (founder ruling 2026-11-27). Operating entity: The Russell Madison Group LLC (New York) — "TRMG", "we", "us". Product: QuotePilot (SaaS) — RM Software. Price: $19/month (founder-ruled Nov 25, 2026). Status: PREDEPLOYMENT. Effective date: [TO SET AT FOUNDER-AUTHORIZED PUBLICATION — no date is in force for a draft].</p>
+<p class="notice"><b>DRAFT — FOR COUNSEL REVIEW — NOT PUBLISHED — 2026-11-25.</b> Revised 2026-11-26 per in-house legal review memo. Verified-facts pass 2026-11-27: infrastructure providers named (hosting: Vercel; database/storage: Airtable; security-state database: Neon); AI processing and sharing statements removed — the audited codebase contains no AI integration and pricing is deterministic (founder ruling 2026-11-27). Operating entity: The Russell Madison Group LLC (New York) — "TRMG", "we", "us". Product: QuotePilot (SaaS) — RM Software. Price: $49/month (founder-ruled Nov 29, 2026; raised from $19/month, founder-ruled Nov 25, 2026). Status: PREDEPLOYMENT. Effective date: [TO SET AT FOUNDER-AUTHORIZED PUBLICATION — no date is in force for a draft].</p>
 <p>This Privacy Policy describes how The Russell Madison Group, LLC handles information in connection with <b>QuotePilot</b>, quote and proposal drafting for the top 25 trades that would benefit from using the app. [TO SET — the list of the top 25 trades.]</p>
 <h2>1. Information we process</h2>
 <ul>
@@ -52,7 +52,7 @@ export const TERMS_HTML=page('Terms of Service (Draft)',`
 <h2>2. Accounts</h2>
 <p>Accounts are issued per business. The business is responsible for its users' activity and for keeping credentials confidential. Self-serve signup, where enabled, creates an account in onboarding status; TRMG may suspend accounts that violate these terms.</p>
 <h2>3. Pricing and payment</h2>
-<p>QuotePilot is offered at $19 per month, billed through Gumroad, the checkout of record. Estimates QuotePilot calculates for a business's own customers are that business's responsibility: the business must verify pricing, scope, and availability before relying on or sending any estimate. A booking confirmation recorded in QuotePilot is the business's own confirmation to its customer; QuotePilot does not check any external availability system.</p>
+<p>QuotePilot is offered at $49 per month, billed through Gumroad, the checkout of record. Estimates QuotePilot calculates for a business's own customers are that business's responsibility: the business must verify pricing, scope, and availability before relying on or sending any estimate. A booking confirmation recorded in QuotePilot is the business's own confirmation to its customer; QuotePilot does not check any external availability system.</p>
 <h2>4. Customer communications</h2>
 <p>Customer messaging (email and SMS) is disabled unless the business's deployment enables it. When enabled, the business is responsible for having its customers' consent to be contacted and for honoring opt-outs; QuotePilot records consent and opt-out state on each lead and refuses sends that lack consent.</p>
 <h2>5. Acceptable use</h2>

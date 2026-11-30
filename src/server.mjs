@@ -52,7 +52,7 @@ export function configFromEnv(env=process.env){
  if(billingEnabled&&!checkoutUrl)throw new Error('Live billing requires QP_GUMROAD_CHECKOUT_URL');
  const webhookSecret=env.QP_GUMROAD_WEBHOOK_SECRET||'';
  if(billingEnabled&&webhookSecret.length<16)throw new Error('Live billing requires QP_GUMROAD_WEBHOOK_SECRET (>=16 chars)');
- const planPriceRaw=env.QP_PLAN_PRICE_USD||'19';
+ const planPriceRaw=env.QP_PLAN_PRICE_USD||'49';
  if(!/^\d+(?:\.\d{1,2})?$/.test(planPriceRaw))throw new Error('QP_PLAN_PRICE_USD must be a nonnegative amount');
  const planPriceMonthly=Number(planPriceRaw);
  const bookingsEnabled=env.QP_ALLOW_AUTOMATED_BOOKINGS==='1';

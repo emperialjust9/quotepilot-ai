@@ -82,7 +82,7 @@ test('configFromEnv validates external-action capabilities per capability (2026-
   assert.equal(on.sendsEnabled, true);
   assert.equal(on.billingEnabled, true);
   assert.equal(on.bookingsEnabled, true);
-  assert.equal(on.planPriceMonthly, 19);
+  assert.equal(on.planPriceMonthly, 49);
 });
 
 test('configFromEnv validates messaging providers', () => {
