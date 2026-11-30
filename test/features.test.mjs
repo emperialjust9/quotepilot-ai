@@ -76,18 +76,23 @@ test('feature flags off: every new capability is closed and /api/me says so', as
   assert.equal((await call(base, '/api/billing/webhook', { method: 'POST', body: {}, headers: { 'x-qp-webhook-secret': 'whsec-test-123456' } })).status, 404);
 });
 
-test('feature 10: privacy and terms pages render with their draft gates visible', async (t) => {
+test('feature 10: privacy and terms pages render their counsel-cleared text', async (t) => {
   const { base } = await serve(t, PLAIN_ENV);
   const privacy = await call(base, '/privacy');
   assert.equal(privacy.status, 200);
-  assert.match(privacy.text, /FOR COUNSEL REVIEW — NOT PUBLISHED/);
-  assert.match(privacy.text, /\[COUNSEL TO CONFIRM — retention periods\.\]/);
-  assert.match(privacy.text, /\[FOUNDER TO CONFIRM — exact account fields\.\]/);
+  assert.doesNotMatch(privacy.text, /FOR COUNSEL REVIEW — NOT PUBLISHED/);
+  assert.doesNotMatch(privacy.text, /\[(TO SET|COUNSEL TO|FOUNDER TO)/);
+  assert.doesNotMatch(privacy.text, /does not send email and uses no email service provider/);
   assert.match(privacy.text, /Vercel \(application hosting\), Airtable \(database and storage\), and Neon/);
+  assert.match(privacy.text, /Google Workspace SMTP, sending as admin@therussellmadisongroup\.com/);
+  assert.match(privacy.text, /does not send SMS text messages and uses no SMS service provider/);
+  assert.match(privacy.text, /delete account and content data within 30 days, and from backups within 90 days/);
   const terms = await call(base, '/terms');
   assert.equal(terms.status, 200);
-  assert.match(terms.text, /FOUNDER\/COUNSEL REVIEW REQUIRED/);
+  assert.doesNotMatch(terms.text, /FOUNDER\/COUNSEL REVIEW REQUIRED/);
+  assert.doesNotMatch(terms.text, /\[COUNSEL TO DRAFT/);
   assert.match(terms.text, /\$49 per month, billed through Gumroad/);
+  assert.match(terms.text, /governed by the laws of the State of New York/);
   assert.equal((await call(base, '/signup')).status, 200);
 });
 
