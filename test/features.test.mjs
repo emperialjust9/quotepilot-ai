@@ -84,7 +84,7 @@ test('feature 10: privacy and terms pages render their counsel-cleared text', as
   assert.doesNotMatch(privacy.text, /\[(TO SET|COUNSEL TO|FOUNDER TO)/);
   assert.doesNotMatch(privacy.text, /does not send email and uses no email service provider/);
   assert.match(privacy.text, /Vercel \(application hosting\), Airtable \(database and storage\), and Neon/);
-  assert.match(privacy.text, /Google Workspace SMTP, sending as admin@therussellmadisongroup\.com/);
+  assert.match(privacy.text, /Gmail SMTP, sending as therussellmadisongroup@gmail\.com/);
   assert.match(privacy.text, /does not send SMS text messages and uses no SMS service provider/);
   assert.match(privacy.text, /delete account and content data within 30 days, and from backups within 90 days/);
   const terms = await call(base, '/terms');
