@@ -1,4 +1,4 @@
-let user=null,csrf='',current='overview';
+let user=null,csrf='',current='overview',gates={};
 const state={leads:[],rules:[],estimates:[],followups:[],bookings:[]};
 const $=s=>document.querySelector(s);
 const text=(el,str)=>{el.textContent=String(str??'')};
@@ -11,20 +11,37 @@ async function api(path,{method='GET',body=null}={}){
   if(!res.ok)throw new Error(data.error||`Request failed (${res.status})`);return data;
 }
 function renderTable(sel,rows,cols){const tb=$(sel);if(!rows.length){tb.innerHTML=`<tr><td colspan="${cols.length}" class="empty">No records found</td></tr>`;return;}tb.innerHTML=rows.map(x=>'<tr>'+cols.map(fn=>`<td>${esc(fn(x))}</td>`).join('')+'</tr>').join('');}
-function nav(view){current=view;document.querySelectorAll('.view').forEach(x=>x.hidden=x.id!==view);document.querySelectorAll('.nav').forEach(x=>x.classList.toggle('active',x.dataset.view===view));const info={overview:['Your business, in focus','Inquiries, estimates, and next steps—beautifully organized.'],leads:['Customer inquiries','Thoughtfully manage each inquiry before any customer outreach.'],estimates:['Estimates & pricing','Prepare accurate estimates using your approved pricing standards.'],bookings:['Booking requests','Track preferred dates while availability remains unconfirmed.'],followups:['Follow-up drafts','Prepare thoughtful replies for private review. Sending remains disabled.'],rules:['Pricing standards','Your business controls every price and its approval.']};text($('#pageTitle'),info[view][0]);text($('#pageDesc'),info[view][1]);text($('#breadcrumbCurrent'),view.toUpperCase());document.querySelectorAll('.nav').forEach(x=>x.setAttribute('aria-current',x.dataset.view===view?'page':'false'));$('#message').hidden=true;}
+function nav(view){current=view;document.querySelectorAll('.view').forEach(x=>x.hidden=x.id!==view);document.querySelectorAll('.nav').forEach(x=>x.classList.toggle('active',x.dataset.view===view));const info={overview:['Your business, in focus','Inquiries, estimates, and next steps—beautifully organized.'],leads:['Customer inquiries','Thoughtfully manage each inquiry before any customer outreach.'],estimates:['Estimates & pricing','Prepare accurate estimates using your approved pricing standards.'],bookings:['Booking requests',gates.automatedBookings?'Track requests and confirm bookings at your direction. Confirming records the business\u2019s own confirmation \u2014 no external availability system is checked.':'Track preferred dates while availability remains unconfirmed.'],followups:['Follow-up drafts',gates.outbound?'Prepare thoughtful replies and send them to customers who consented to follow-up.':'Prepare thoughtful replies for private review. Sending is not enabled for this workspace.'],rules:['Pricing standards','Your business controls every price and its approval.']};text($('#pageTitle'),info[view][0]);text($('#pageDesc'),info[view][1]);text($('#breadcrumbCurrent'),view.toUpperCase());document.querySelectorAll('.nav').forEach(x=>x.setAttribute('aria-current',x.dataset.view===view?'page':'false'));$('#message').hidden=true;}
+function renderBookings(){
+  const tb=$('#bookingTable');const rows=state.bookings;
+  if(!rows.length){tb.innerHTML='<tr><td colspan="7" class="empty">No records found</td></tr>';return;}
+  tb.innerHTML=rows.map(x=>{const f=x.fields;
+    const source=f['Source Verified']?'Provider record check required':(String(f.Notes||'').startsWith('OWNER-ATTESTED')?'Owner note only':'No');
+    const action=f.Status==='Requested'?`<button class="button btn-primary btn-small" data-confirm-booking="${esc(x.id)}">Confirm</button>`
+      :f.Status==='Confirmed'?`<span class="status">Confirmed</span>${f['Confirmation Notification']?`<br><small>${esc(f['Confirmation Notification'])}</small>`:''}`
+      :'<span class="fine">—</span>';
+    return '<tr>'+[f['Booking Key'],f['Lead Key'],f['Booked Date'],money(f.Amount),f.Status,source].map(v=>`<td>${esc(v)}</td>`).join('')+`<td>${action}</td></tr>`;}).join('');
+}
+function renderFollowups(){
+  const tb=$('#fuTable');const rows=state.followups;
+  if(!rows.length){tb.innerHTML='<tr><td colspan="7" class="empty">No records found</td></tr>';return;}
+  tb.innerHTML=rows.map(x=>{const f=x.fields;const sent=f.Status==='Sent';
+    const action=sent?'<span class="status">Sent</span>':`<button class="button btn-outline btn-small" data-send-followup="${esc(x.id)}">Send email</button>`;
+    return '<tr>'+[f['Followup Key'],f['Lead Key'],f['Recipient Email'],f.Status,f['Consent Verified']?'Yes':'No',sent&&f['Sent On']?new Date(f['Sent On']).toLocaleString():'—'].map(v=>`<td>${esc(v)}</td>`).join('')+`<td>${action}</td></tr>`;}).join('');
+}
 function render(){
   const metric=[
     ['Inquiries',state.leads.length,'i-users','Customer requests to review'],
     ['Estimate drafts',state.estimates.length,'i-file','Prepared for private review'],
     ['Booking requests',state.bookings.length,'i-calendar','Availability not confirmed'],
-    ['Follow-up drafts',state.followups.length,'i-mail','Prepared, never sent']
+    ['Follow-up drafts',state.followups.length,'i-mail',gates.outbound?'Ready to send':'Prepared, not sent']
   ];
   $('#metricCards').innerHTML=metric.map(([label,val,icon,sub],i)=>`<div class="metric metric-${i+1}"><div class="metric-head"><small>${esc(label)}</small><span class="metric-glyph"><svg class="icon" aria-hidden="true"><use href="#${icon}"/></svg></span></div><div class="metric-number"><strong>${val}</strong><span class="metric-dot" aria-hidden="true"></span></div><div class="metric-tail"><span class="metric-rule"></span><span>${esc(sub)}</span></div></div>`).join('');
   $('#recentLeads').innerHTML=state.leads.slice(-5).reverse().map(x=>`<div class="gate"><b>${esc(x.fields['Customer Name'])}</b><span class="status">${esc(x.fields.Stage||'Review')}</span></div>`).join('')||'<p class="empty">No incoming leads</p>';
   renderTable('#leadsTable',state.leads,[x=>x.fields['Customer Name'],x=>x.fields.Service,x=>x.fields['Postal Code'],x=>x.fields['Requested Date']||'—',x=>x.fields.Stage,x=>x.fields['Consent To Follow Up']?'Yes':'No']);
   renderTable('#estTable',state.estimates,[x=>x.fields['Estimate Key'],x=>x.fields['Lead Key'],x=>money(x.fields['Estimated Total']),x=>x.fields['Rule Version'],x=>x.fields.Status,x=>x.fields['Response Draft']||'—']);
-  renderTable('#bookingTable',state.bookings,[x=>x.fields['Booking Key'],x=>x.fields['Lead Key'],x=>x.fields['Booked Date'],x=>money(x.fields.Amount),x=>x.fields.Status,x=>x.fields['Source Verified']?'Provider record check required':(String(x.fields.Notes||'').startsWith('OWNER-ATTESTED')?'Owner note only':'No'),x=>'Provider availability NOT verified']);
-  renderTable('#fuTable',state.followups,[x=>x.fields['Followup Key'],x=>x.fields['Lead Key'],x=>x.fields['Recipient Email'],x=>x.fields.Status,x=>x.fields['Consent Verified']?'Yes':'No']);
+  renderBookings();
+  renderFollowups();
   renderTable('#ruleTable',state.rules,[x=>x.fields.Service,x=>money(x.fields['Base Price']),x=>money(x.fields['Per Bedroom']),x=>money(x.fields['Per Bathroom']),x=>money(x.fields['Per 1000 Sq Ft']),x=>money(x.fields['Minimum Price']),x=>x.fields.Approved?'Approved':'Review hold']);
   const lead=$('#estimateLead');lead.innerHTML=state.leads.map(x=>`<option value="${esc(x.id)}">${esc(x.fields['Customer Name'])} — ${esc(x.fields.Service)}</option>`).join('');
   updateRulesForSelectedLead();
@@ -45,7 +62,7 @@ async function restore(){
  try { r=await api('/api/me'); }
  catch(err){user=null;csrf='';$('#login').hidden=false;$('#shell').hidden=true;text($('#loginErr'),err.message==='Authentication required'?'':(err.message||'Unable to restore your session'));return false;}
  user=r;csrf=r.csrf;
- const gates=r.gates||{};
+ gates=r.gates||{};
  const setGate=(id,on)=>{const el=document.getElementById(id);if(el){el.textContent=on?'ENABLED':'DISABLED';el.classList.toggle('hold',!on);}};
  setGate('gateMessaging',gates.outbound);setGate('gateCheckout',gates.checkout);setGate('gateBooking',gates.automatedBookings);
  try{const svc=await api('/api/services');document.querySelectorAll('select.service-select').forEach(sel=>{const cur=sel.value;sel.innerHTML=svc.services.map(s=>`<option>${esc(s)}</option>`).join('');if(svc.services.includes(cur))sel.value=cur;});}catch{/* keep the built-in defaults */}
@@ -92,6 +109,29 @@ $('#ruleForm').addEventListener('submit',async e=>{e.preventDefault();const form
 $('#approveRule').addEventListener('click',async()=>{const id=$('#editRuleSelect').value;if(!id){notify('Select an existing rule to approve.',false);return;}if(!confirm('Approve this rule internally for this cleaning business? No customer messages are enabled.'))return;try{await api('/api/rules/'+encodeURIComponent(id)+'/approve',{method:'POST',body:{}});await refresh();notify('Tenant owner approved the rule internally. Quote sending remains disabled.');}catch(err){notify(err.message,false)}});
 $('#bookingForm').addEventListener('submit',async e=>{e.preventDefault();try{await api('/api/bookings',{method:'POST',body:Object.fromEntries(new FormData(e.currentTarget))});await refresh();notify('Requested booking recorded. No availability or customer confirmation claimed.');}catch(err){notify(err.message,false)}});
 $('#followupForm').addEventListener('submit',async e=>{e.preventDefault();try{await api('/api/followup-draft',{method:'POST',body:Object.fromEntries(new FormData(e.currentTarget))});await refresh();notify('Internal follow-up draft queued; nothing sent.');}catch(err){notify(err.message,false)}});
+$('#fuTable').addEventListener('click',async e=>{
+ const btn=e.target.closest('button[data-send-followup]');if(!btn)return;
+ const id=btn.dataset.sendFollowup;
+ if(!confirm('Send this follow-up to the customer by email now?'))return;
+ btn.disabled=true;
+ try{
+  const r=await api('/api/followups/'+encodeURIComponent(id)+'/send',{method:'POST',body:{}});
+  await refresh();
+  notify(r.duplicate?'That follow-up had already been sent; nothing was sent again.':'Follow-up sent to the customer by email.');
+ }catch(err){notify(err.message,false);btn.disabled=false;}
+});
+$('#bookingTable').addEventListener('click',async e=>{
+ const btn=e.target.closest('button[data-confirm-booking]');if(!btn)return;
+ const id=btn.dataset.confirmBooking;
+ if(!confirm('Confirm this booking at your direction? If sending is enabled and the customer consented, a confirmation email/SMS will be sent. No external availability system is checked.'))return;
+ btn.disabled=true;
+ try{
+  const r=await api('/api/bookings/'+encodeURIComponent(id)+'/confirm',{method:'POST',body:{}});
+  await refresh();
+  if(r.duplicate)notify('That booking was already confirmed; nothing changed.');
+  else{const n=r.notified||{};notify(`Booking confirmed. Confirmation email: ${n.email?'sent':'not sent'} · SMS: ${n.sms?'sent':'not sent'}.`);}
+ }catch(err){notify(err.message,false);btn.disabled=false;}
+});
 
 restore();
 
