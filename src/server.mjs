@@ -11,7 +11,7 @@ import {HttpError, leadInput, requiredString, optionalString, optionalEmail, iso
 import {computeEstimate} from './lib/pricing.mjs';
 import {demoUsers, findLoginUser, issueCookie, parseSession, clearCookie, requireCsrf, credentialVersion, hashPassword, verifyPassword} from './lib/auth.mjs';
 import {buildMessaging, parseSmtpUrl, estimateEmail, estimateSms, followupEmail, bookingConfirmation, verifyEmailMessage, resetEmailMessage} from './lib/messaging.mjs';
-import {validateUpload, MemoryUploadStore, LocalUploadStore, newUploadRef, DEFAULT_UPLOAD_MAX_BYTES} from './lib/uploads.mjs';
+import {validateUpload, MemoryUploadStore, LocalUploadStore, S3UploadStore, newUploadRef, DEFAULT_UPLOAD_MAX_BYTES} from './lib/uploads.mjs';
 import {PRIVACY_HTML, TERMS_HTML} from './content/legal.mjs';
 import {requestIP} from './lib/request-ip.mjs';
 const here=path.dirname(fileURLToPath(import.meta.url));
@@ -61,6 +61,19 @@ export function configFromEnv(env=process.env){
  if(signupEnabled&&!demo&&!extraTables?.Accounts)throw new Error('Self-serve signup requires the Accounts table (QP_AIRTABLE_EXTRA_TABLES_JSON)');
  const uploadsEnabled=env.QP_UPLOADS_ENABLED==='1';
  const uploadDir=env.QP_UPLOAD_DIR||'';
+ // Durable upload storage (Dec 7, 2026 readiness build): on Vercel the local
+ // filesystem — /tmp included — is ephemeral, so an S3-compatible object
+ // store is the durable production option. Partial S3 configuration refuses
+ // startup, fail-closed.
+ const s3Parts={endpoint:env.QP_UPLOAD_S3_ENDPOINT||'',bucket:env.QP_UPLOAD_S3_BUCKET||'',accessKeyId:env.QP_UPLOAD_S3_ACCESS_KEY_ID||'',secretAccessKey:env.QP_UPLOAD_S3_SECRET_ACCESS_KEY||''};
+ const s3Any=Object.values(s3Parts).some(Boolean);
+ const s3All=Object.values(s3Parts).every(Boolean);
+ if(s3Any&&!s3All)throw new Error('QP_UPLOAD_S3_* configuration is incomplete: endpoint, bucket, access key ID and secret access key are all required');
+ let uploadS3=null;
+ if(s3All){let u;try{u=new URL(s3Parts.endpoint)}catch{throw new Error('QP_UPLOAD_S3_ENDPOINT must be a valid URL')};if(!['https:','http:'].includes(u.protocol)||u.username||u.password||u.search||u.hash)throw new Error('QP_UPLOAD_S3_ENDPOINT must be an HTTP(S) origin URL without credentials');if(env.NODE_ENV==='production'&&u.protocol!=='https:')throw new Error('QP_UPLOAD_S3_ENDPOINT must be HTTPS in production');uploadS3={...s3Parts,region:env.QP_UPLOAD_S3_REGION||'us-east-1'};}
+ const uploadStorage=uploadS3?'s3':(uploadDir?'local':'memory');
+ const tmpRoot=(env.TMPDIR||'/tmp').replace(/\/+$/,'');
+ const uploadDurable=uploadStorage==='s3'||(uploadStorage==='local'&&uploadDir.replace(/\/+$/,'')!==tmpRoot&&!uploadDir.startsWith(tmpRoot+'/'));
  let uploadMaxBytes=DEFAULT_UPLOAD_MAX_BYTES;
  if(env.QP_UPLOAD_MAX_BYTES){uploadMaxBytes=Number(env.QP_UPLOAD_MAX_BYTES);if(!Number.isSafeInteger(uploadMaxBytes)||uploadMaxBytes<1024||uploadMaxBytes>25*1024*1024)throw new Error('QP_UPLOAD_MAX_BYTES must be an integer between 1024 and 26214400');}
  const appBaseUrl=env.QP_APP_BASE_URL||'';
@@ -71,7 +84,7 @@ export function configFromEnv(env=process.env){
  if(secure&&allowedOrigins.length===0)throw new Error('Production requires explicit QP_ALLOWED_ORIGINS');
  for(const origin of allowedOrigins){let url;try{url=new URL(origin)}catch{throw new Error('Invalid allowed origin')};if(origin!==url.origin||(secure&&url.protocol!=='https:'))throw new Error('QP_ALLOWED_ORIGINS must contain exact HTTPS origins');}
  if(secure&&env.QP_PUBLIC_INTAKE_ENABLED==='1')throw new Error('Public intake blocked until abuse and privacy release review');
- if(uploadsEnabled&&secure&&!uploadDir)throw new Error('Uploads in production require a durable QP_UPLOAD_DIR');
+ if(uploadsEnabled&&secure&&!uploadDir&&!uploadS3)throw new Error('Uploads in production require durable storage: set QP_UPLOAD_S3_* or a durable QP_UPLOAD_DIR');
  if(uploadsEnabled&&!demo&&!extraTables?.Uploads)throw new Error('Uploads require the Uploads table (QP_AIRTABLE_EXTRA_TABLES_JSON)');
  const coordinatorUrl=env.QP_SHARED_STATE_URL||'';
  const coordinatorToken=env.QP_SHARED_STATE_TOKEN||'';
@@ -95,7 +108,7 @@ export function configFromEnv(env=process.env){
  if(sharedStateRequired&&!coordinatorUrl&&!['neon','sqlite'].includes(sharedStateProvider))throw new Error('Shared-state backend required before commercial rollout');
  return {mode,stagingTables,extraTables,stagingBaseId:stage?STAGING_BASE_ID:null,host,port:Number(env.PORT||3333),secret,users,secure,allowedOrigins,publicIntake:env.QP_PUBLIC_INTAKE_ENABLED==='1',intakeKeys,allowDemo:env.QP_ALLOW_DEMO==='1',sessionEpoch:env.QP_SESSION_EPOCH||(secure?'quotepilot-private-pilot-auth-r2':''),coordinatorUrl,coordinatorToken,sharedStateRequired,sharedStateProvider,sqlitePath,vercelRuntime:env.VERCEL==='1',
   sendsEnabled,emailProvider,emailFrom:env.QP_EMAIL_FROM||'',smtpUrl:env.QP_SMTP_URL||'',smsProvider,smsFrom:env.QP_SMS_FROM||'',smsApiUrl:env.QP_SMS_API_URL||'',smsApiToken:env.QP_SMS_API_TOKEN||'',
-  billingEnabled,checkoutUrl,webhookSecret,planPriceMonthly,bookingsEnabled,signupEnabled,uploadsEnabled,uploadDir,uploadMaxBytes,appBaseUrl};
+  billingEnabled,checkoutUrl,webhookSecret,planPriceMonthly,bookingsEnabled,signupEnabled,uploadsEnabled,uploadDir,uploadS3,uploadStorage,uploadDurable,uploadMaxBytes,appBaseUrl};
 }
 function today(){return new Date().toISOString().slice(0,10);}
 function secureHeaders(res,req,cfg){
@@ -112,6 +125,18 @@ function checkedOrigin(req,cfg){const origin=req.headers.origin;const host=req.h
 function rateCheck(buckets,key,max,periodMs){const now=Date.now();let cur=buckets.get(key)||[];cur=cur.filter(t=>t>now-periodMs);if(cur.length>=max)throw new HttpError(429,'Too many attempts; retry later');cur.push(now);buckets.set(key,cur);if(buckets.size>6000)for(const [k,v] of buckets){if(v.every(t=>t<now-periodMs))buckets.delete(k);}}
 function dedupKey(fields,business){const normalized=[business,fields['Customer Email'].toLowerCase(),fields['Customer Phone'],fields['Service'],fields['Postal Code'],fields['Requested Date']||''].join('|');return createHash('sha256').update(normalized).digest('hex');}
 function safeList(records){return records.map(r=>({id:r.id,fields:r.fields}));}
+// Single subscription-state writer shared by the internal billing webhook
+// and the native Gumroad ping translator. State values are allowlisted by
+// the callers; the amount always comes from server configuration, never
+// from the event payload.
+async function applySubscriptionEvent(repo,config,{businessKey,externalId,state,email,event}){
+ const businesses=await repo.list('Businesses',businessKey);
+ if(businesses.length!==1)throw new HttpError(404,'Business not found');
+ const subs=await repo.list('Subscriptions',businessKey);
+ const existing=subs.find(s=>s.fields['External Subscription ID']===externalId);
+ const fields={'Plan':'QuotePilot Monthly','Amount Monthly':config.planPriceMonthly,'State':state,'External Subscription ID':externalId,'Customer Email':email||'','Last Event':event,'Updated On':today()};
+ return existing?await repo.update('Subscriptions',businessKey,existing.id,fields):await repo.create('Subscriptions',businessKey,{...fields,'Subscription Key':'QP-SUB-'+randomUUID().slice(0,10).toUpperCase()});
+}
 async function dashboard(repo,key,gates={outboundSends:false,paymentCharges:false,automaticBookings:false}){
  const [leads,estimates,bookings,followups,businesses,subs]=await Promise.all(['Leads','Estimates','Bookings','Follow Ups','Businesses','Subscriptions'].map(table=>repo.list(table,key)));
  return {business:businesses[0]?.fields||null,counts:{leads:leads.length,estimates:estimates.length,bookings:bookings.length,followupDrafts:followups.length,needsReview:leads.filter(x=>x.fields.Stage==='Needs Review').length},latestLeads:safeList(leads.slice(-7).reverse()),latestEstimates:safeList(estimates.slice(-7).reverse()),subscriptions:safeList(subs),gate:gates};
@@ -151,7 +176,8 @@ export function createApp({config=configFromEnv(),repository=null,sharedState=nu
  const state=sharedState||(config.coordinatorUrl?new SharedStateHttpClient({url:config.coordinatorUrl,token:config.coordinatorToken}):config.sharedStateProvider==='sqlite'?new SqliteSharedState(config.sqlitePath):null);
  if((config.sharedStateRequired||['neon','sqlite'].includes(config.sharedStateProvider))&&!state)throw new Error('Shared-state backend required before commercial rollout');
  const mailer=messaging||buildMessaging(config);
- const uploads=uploadStore||(config.uploadDir?new LocalUploadStore({dir:config.uploadDir}):new MemoryUploadStore());
+ const uploads=uploadStore||(config.uploadS3?new S3UploadStore(config.uploadS3):config.uploadDir?new LocalUploadStore({dir:config.uploadDir}):new MemoryUploadStore());
+ if(config.secure&&config.uploadsEnabled&&!config.uploadDurable)console.warn(`*** WARNING: QuotePilot uploads are ENABLED in production on NON-DURABLE storage (${config.uploadStorage==='local'?`local directory ${config.uploadDir}`:'in-memory store'}) — uploaded files WILL BE LOST on redeploy or cold start. Configure QP_UPLOAD_S3_* (durable object storage) or a durable QP_UPLOAD_DIR. ***`);
  const gates={outboundSends:config.sendsEnabled,paymentCharges:config.billingEnabled,automaticBookings:config.bookingsEnabled};
  // HMAC identities avoid persisting customer PII, raw JTI values, or business keys in the coordinator.
  const sharedKey=(kind,tenant,identity)=>createHmac('sha256',config.secret).update(JSON.stringify([kind,tenant,identity])).digest('hex');
@@ -337,13 +363,51 @@ export function createApp({config=configFromEnv(),repository=null,sharedState=nu
      const businessKey=requiredString(data.businessKey,'Business',60);
      const externalId=requiredString(data.externalSubscriptionId,'External subscription',120);
      if(!['Active','Trialing','Past Due','Cancelled'].includes(data.state))throw new HttpError(400,'Unsupported subscription state');
-     const businesses=await repo.list('Businesses',businessKey);
-     if(businesses.length!==1)throw new HttpError(404,'Business not found');
-     const subs=await repo.list('Subscriptions',businessKey);
-     const existing=subs.find(s=>s.fields['External Subscription ID']===externalId);
-     const fields={'Plan':'QuotePilot Monthly','Amount Monthly':config.planPriceMonthly,'State':data.state,'External Subscription ID':externalId,'Customer Email':optionalEmail(data.email),'Last Event':requiredString(data.event||'update','Event',60),'Updated On':today()};
-     const record=existing?await repo.update('Subscriptions',businessKey,existing.id,fields):await repo.create('Subscriptions',businessKey,{...fields,'Subscription Key':'QP-SUB-'+randomUUID().slice(0,10).toUpperCase()});
+     const record=await applySubscriptionEvent(repo,config,{businessKey,externalId,state:data.state,email:optionalEmail(data.email),event:requiredString(data.event||'update','Event',60)});
      json(res,200,{ok:true,recordId:record.id,state:data.state});return;
+   }
+   if(pathname==='/api/billing/gumroad-ping'&&method==='POST'){
+     // Native Gumroad ping translator (Dec 7, 2026 readiness build; audit
+     // item N-03a). Gumroad cannot send custom headers or bespoke JSON: it
+     // posts form-encoded sale data to a per-product ping URL. The shared
+     // secret therefore rides in the ping URL query (?key=...) — the
+     // standard x-qp-webhook-secret header is also accepted for direct API
+     // tests — and is compared in constant time. The tenant is resolved
+     // from the buyer email's account record, the product permalink must
+     // match the configured checkout product when it can be derived, and
+     // states map onto the same allowlist as the internal webhook: a ping
+     // can never invent a business, a price, or a subscription state.
+     if(!config.billingEnabled)throw new HttpError(404,'Billing unavailable');
+     await checkedRate('billing-webhook',requestIP(req,config),60,60*60*1000);
+     const provided=Buffer.from(String(req.headers['x-qp-webhook-secret']||u.searchParams.get('key')||''));
+     const expected=Buffer.from(config.webhookSecret);
+     if(provided.length!==expected.length||!timingSafeEqual(provided,expected))throw new HttpError(401,'Invalid webhook secret');
+     const raw=(await bodyRaw(req,64*1024)).toString('utf8');
+     let fields;
+     const contentType=String(req.headers['content-type']||'');
+     if(contentType.startsWith('application/json')){try{fields=JSON.parse(raw);}catch{throw new HttpError(400,'Invalid ping payload');}}
+     else{fields=Object.fromEntries(new URLSearchParams(raw));}
+     if(!fields||typeof fields!=='object'||Array.isArray(fields))throw new HttpError(400,'Invalid ping payload');
+     const truthy=v=>v===true||String(v).toLowerCase()==='true';
+     const email=optionalEmail(fields.email);
+     if(!email)throw new HttpError(400,'Ping payload is missing a valid buyer email');
+     const externalId=optionalString(fields.subscription_id,'Subscription',120)||optionalString(fields.sale_id,'Sale',120);
+     if(!externalId)throw new HttpError(400,'Ping payload is missing a subscription or sale identifier');
+     const checkoutMatch=/\/(?:l|p)\/([^/?#]+)/.exec(config.checkoutUrl||'');
+     const permalink=String(fields.permalink||'');
+     if(checkoutMatch&&permalink&&permalink!==checkoutMatch[1])throw new HttpError(400,'Ping product does not match the configured checkout product');
+     let state,event;
+     if(truthy(fields.cancelled)){state='Cancelled';event='subscription-cancelled';}
+     else if(truthy(fields.ended)){state='Cancelled';event='subscription-ended';}
+     else if(truthy(fields.refunded)){state='Past Due';event='sale-refunded';}
+     else if(truthy(fields.chargebacked)){state='Past Due';event='sale-chargebacked';}
+     else if(truthy(fields.disputed)){state='Past Due';event='sale-disputed';}
+     else if(fields.subscription_id){state='Active';event='subscription-charged';}
+     else{state='Active';event='sale';}
+     const account=await repo.findAccount('Email',email);
+     if(!account)throw new HttpError(404,'Business not found');
+     const record=await applySubscriptionEvent(repo,config,{businessKey:account.fields['Business Key'],externalId,state,email,event});
+     json(res,200,{ok:true,recordId:record.id,state});return;
    }
    if(pathname==='/api/signup'&&method==='POST'){
      if(!config.signupEnabled)throw new HttpError(404,'Signup unavailable');
@@ -635,4 +699,4 @@ export function createApp({config=configFromEnv(),repository=null,sharedState=nu
  return {handler:app,config,repo,messaging:mailer,uploadStore:uploads,sharedState:state};
 }
 const isDirect=process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url);
-if(isDirect){try{const app=createApp();http.createServer(app.handler).listen(app.config.port,app.config.host,()=>{console.log(`QuotePilot ${app.config.mode} mode listening on http://${app.config.host}:${app.config.port}`);console.log(`Customer sends: ${app.config.sendsEnabled?'ENABLED':'DISABLED'} · Live billing: ${app.config.billingEnabled?'ENABLED':'DISABLED'} · Booking confirmations: ${app.config.bookingsEnabled?'ENABLED':'DISABLED'} · Signup: ${app.config.signupEnabled?'ENABLED':'DISABLED'} · Uploads: ${app.config.uploadsEnabled?'ENABLED':'DISABLED'}`);});}catch(err){console.error('QuotePilot startup blocked:',err.message);process.exit(1);}}
+if(isDirect){try{const app=createApp();http.createServer(app.handler).listen(app.config.port,app.config.host,()=>{console.log(`QuotePilot ${app.config.mode} mode listening on http://${app.config.host}:${app.config.port}`);console.log(`Customer sends: ${app.config.sendsEnabled?'ENABLED':'DISABLED'} · Live billing: ${app.config.billingEnabled?'ENABLED':'DISABLED'} · Booking confirmations: ${app.config.bookingsEnabled?'ENABLED':'DISABLED'} · Signup: ${app.config.signupEnabled?'ENABLED':'DISABLED'} · Uploads: ${app.config.uploadsEnabled?'ENABLED':'DISABLED'} · Upload storage: ${app.config.uploadStorage}${app.config.uploadDurable?' (durable)':' (NOT DURABLE)'}`);});}catch(err){console.error('QuotePilot startup blocked:',err.message);process.exit(1);}}
