@@ -29,6 +29,18 @@ if(location.pathname==='/verify-email'){
       .catch((err)=>show(err.message));
   }
 }
+const forgotForm=document.querySelector('#forgotForm');
+if(forgotForm){
+  forgotForm.addEventListener('submit',async(e)=>{
+    e.preventDefault();
+    const f=new FormData(forgotForm);
+    try{
+      await post('/api/password-reset/request',{email:f.get('email')});
+      show('If an account exists for that email, a password reset link is on its way. The link expires in 1 hour.');
+      forgotForm.reset();
+    }catch(err){show(err.message);}
+  });
+}
 const resetForm=document.querySelector('#resetForm');
 if(resetForm){
   resetForm.addEventListener('submit',async(e)=>{

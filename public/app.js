@@ -72,6 +72,19 @@ async function restore(){
  try{await refresh();}catch(err){notify(`Signed in successfully, but dashboard records could not load: ${err.message||'Unknown error'}`,false);}
  return true;
 }
+async function loadPublicInfo(){
+ try{
+  const info=await api('/api/public-info');
+  if(info.signupEnabled){const el=$('#authLinks');if(el)el.hidden=false;}
+  if(info.billingEnabled&&info.checkoutUrl){
+   const price=Number(info.planPriceMonthly);
+   if(Number.isFinite(price)&&price>0)text($('#planPrice'),'$'+price+'/month');
+   const link=$('#gumroadLink');if(link)link.href=info.checkoutUrl;
+   const plan=$('#planLink');if(plan)plan.hidden=false;
+  }
+ }catch{/* fail closed: auth/plan links stay hidden */}
+}
+loadPublicInfo();
 $('#loginForm').addEventListener('submit',async(e)=>{e.preventDefault();const f=new FormData(e.currentTarget);try{const data=await api('/api/login',{method:'POST',body:{email:f.get('email'),password:f.get('password')}});csrf=data.csrf;await restore();}catch(err){text($('#loginErr'),err.message)}});
 $('#logout').addEventListener('click',async()=>{try{await api('/api/logout',{method:'POST'})}finally{csrf='';user=null;$('#shell').hidden=true;$('#login').hidden=false;$('#loginForm').reset()}});
 document.querySelectorAll('.nav').forEach(b=>b.addEventListener('click',()=>nav(b.dataset.view)));

@@ -94,6 +94,13 @@ test('feature 10: privacy and terms pages render their counsel-cleared text', as
   assert.match(terms.text, /\$49 per month, billed through Gumroad/);
   assert.match(terms.text, /governed by the laws of the State of New York/);
   assert.equal((await call(base, '/signup')).status, 200);
+  assert.equal((await call(base, '/forgot-password')).status, 200);
+  // Gates off: public-info must not expose a checkout URL.
+  const info = await call(base, '/api/public-info');
+  assert.equal(info.data.signupEnabled, false);
+  assert.equal(info.data.billingEnabled, false);
+  assert.equal(info.data.checkoutUrl, null);
+  assert.equal(info.data.planPriceMonthly, 49);
 });
 
 test('feature 9: the owner can replace the service catalog and validation follows it', async (t) => {
@@ -231,6 +238,10 @@ test('feature 8: signup → verify → sign-in, then password reset rotates the 
   const signup = await call(base, '/api/signup', { method: 'POST', body: { companyName: 'New Shine Co', email: 'new@shine.example', password: 'a-strong-password', serviceZips: '11214' } });
   assert.equal(signup.status, 201);
   assert.match(signup.data.businessKey, /^QP-/);
+  const info = await call(base, '/api/public-info');
+  assert.equal(info.data.signupEnabled, true);
+  assert.equal(info.data.checkoutUrl, 'https://gumroad.com/l/quotepilot-test');
+  assert.equal(info.data.planPriceMonthly, 49);
   // Verification email went to the dry-run outbox with a token link.
   assert.equal(app.messaging.email.messages.length, 1);
   const verifyMail = app.messaging.email.messages[0];
